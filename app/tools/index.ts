@@ -1,4 +1,4 @@
-import { type InferUITools, type UIDataTypes, type UIMessage } from 'ai';
+import type { InferUITools, UIDataTypes, UIMessage } from 'ai';
 
 import { askUser } from './ask_user';
 import { githubRepo } from './github_repo';
@@ -15,7 +15,10 @@ export function getTools(modelId: string) {
 }
 
 export type ChatUIMessage = UIMessage<
-  unknown,
+  {
+    // Milliseconds per reasoning part, keyed by its index in the message.
+    reasoningDurations?: Record<number, number>;
+  },
   UIDataTypes,
   InferUITools<typeof baseTools> & {
     web_search: {
@@ -28,6 +31,8 @@ export type ChatUIMessage = UIMessage<
 export type ChatMessagePart = ChatUIMessage['parts'][number];
 
 export type TextMessagePart = Extract<ChatMessagePart, { type: 'text' }>;
+
+export type ReasoningMessagePart = Extract<ChatMessagePart, { type: 'reasoning' }>;
 
 export type SourceUrlPart = Extract<ChatMessagePart, { type: 'source-url' }>;
 

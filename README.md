@@ -25,7 +25,7 @@ That's it. With no credentials configured the model picker offers **Mock assista
 | -------------------------------------- | --------------------------------------------------------- |
 | "Tell me a story"                      | Rich markdown streaming (headings, table, code block)     |
 | "GitHub stats for vercel/next.js"      | A server-executed tool call and the follow-up answer      |
-| "Search the web for React Router news" | A search tool with a "Searched N websites" sources drawer |
+| "Search the web for React Router news" | A search tool with a collapsible "Used N sources" list    |
 | "Ask me a few clarifying questions"    | The human-in-the-loop questionnaire and the resumed reply |
 | "error"                                | How a stream error is surfaced in the UI                  |
 
@@ -83,11 +83,12 @@ Assistant messages are a list of typed parts. [app/components/chat-message.tsx](
 
 | Part type          | Component                                                         | Renders                                                                                                                                          |
 | ------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `text`             | [text-part.tsx](app/components/parts/text-part.tsx)               | Markdown via react-markdown and shadcn/typeset.                                                                                                  |
-| `tool-github_repo` | [github-repo-part.tsx](app/components/parts/github-repo-part.tsx) | A spinner while the lookup runs, then a linked stat line (stars, forks, language).                                                               |
+| `text`             | [text-part.tsx](app/components/parts/text-part.tsx)               | Markdown via react-markdown and shadcn/typeset, with fenced code in a Shiki-highlighted code block.                                              |
+| `reasoning`        | [reasoning-part.tsx](app/components/parts/reasoning-part.tsx)     | A "Thinking" then "Thought · Ns" trace line; the API route times each reasoning block and sends it as message metadata.                          |
+| `tool-github_repo` | [github-repo-part.tsx](app/components/parts/github-repo-part.tsx) | A running trace line while the lookup runs, then a "Looked up" line with stars that expands to the details.                                      |
 | `tool-web_search`  | [web-search-part.tsx](app/components/parts/web-search-part.tsx)   | A "Searching the web…" status while the search runs, then a persistent "Searched the web" line per search.                                       |
 | `tool-ask_user`    | [ask-user-part.tsx](app/components/parts/ask-user-part.tsx)       | The answered questions inline. Pending questions render in [question-card.tsx](app/components/question-card.tsx), pinned to the scroller bottom. |
-| `source-url`       | [sources-part.tsx](app/components/parts/sources-part.tsx)         | Web search citations, deduped into a "Searched N websites" drawer once the message finishes streaming.                                           |
+| `source-url`       | [sources-part.tsx](app/components/parts/sources-part.tsx)         | Web search citations, deduped into a collapsible "Used N sources" trace once the message finishes streaming.                                     |
 
 Tool parts move through states as the stream progresses — `input-streaming` → `input-available` → `output-available` (or `output-error`) — and each component switches on `part.state` to show progress, results, and failures.
 
@@ -115,7 +116,7 @@ pnpm test:e2e
 ```
 
 - `api/chat.test.ts` checks the `/api/chat` stream against the AI SDK UI message protocol: text deltas, the two-step tool call, the client-side `ask_user` stop and resume, source citations, errors and request validation.
-- `ui/chat.test.ts` drives the page in a browser: markdown rendering, tool parts, the questionnaire round trip, the sources drawer, stop, error display and New Chat.
+- `ui/chat.test.ts` drives the page in a browser: markdown rendering, tool parts, the questionnaire round trip, the sources trace, message actions, stop, error display and New Chat.
 - `ui/theme.test.ts` covers the OS preference, the `d` hotkey, persistence and the pre-hydration theme script.
 
 Each test file is self-contained: it launches its own browser and keeps its own page actions and request helpers. The build-and-serve step is in `e2e-setup.ts`, which provides `baseUrl` to the tests (read with `inject("baseUrl")`).
