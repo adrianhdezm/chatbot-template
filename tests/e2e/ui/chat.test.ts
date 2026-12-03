@@ -18,7 +18,10 @@ const stopButton = (page: Page) => page.getByRole('button', { name: 'Stop genera
 // Wait for a request to start (stop button or thinking indicator) and then
 // for the response to finish (send button back).
 async function waitForReply(page: Page) {
-  await stopButton(page).or(page.getByText('Thinking…')).first().waitFor();
+  await stopButton(page)
+    .or(page.getByText('Thinking', { exact: true }))
+    .first()
+    .waitFor();
   await sendButton(page).waitFor();
 }
 
@@ -60,8 +63,22 @@ describe('chat page', () => {
     await expect(reply.locator('h1').innerText()).resolves.toBe('The Lighthouse Keeper');
     expect(await reply.locator('table').count()).toBe(1);
     expect(await reply.locator('blockquote').count()).toBe(1);
-    expect(await reply.locator('.shiki').count()).toBe(1);
-    expect(await reply.getByRole('button', { name: 'Copy code' }).count()).toBe(1);
+    const codeBlock = reply.locator('[data-slot="code-block"]');
+    expect(await codeBlock.count()).toBe(1);
+    // Highlighting loads lazily, so wait for the first colored token.
+    await codeBlock.locator('[style*="--shiki-light"]').first().waitFor();
+    expect(await codeBlock.getByRole('button', { name: 'Copy' }).count()).toBe(1);
+  });
+
+  it('offers copy and retry actions on the last reply', async () => {
+    await send(page, 'hello');
+    await waitForReply(page);
+
+    const footer = lastAssistantMessage(page).locator('[data-slot="message-footer"]');
+    expect(await footer.getByRole('button', { name: 'Copy' }).count()).toBe(1);
+    await footer.getByRole('button', { name: 'Retry' }).click();
+    await waitForReply(page);
+    expect(await assistantMessages(page).count()).toBe(1);
   });
 
   it('shows a server-executed tool call and the follow-up answer', async () => {
@@ -92,15 +109,17 @@ describe('chat page', () => {
     expect(await page.locator('[data-slot="questionnaire"]').count()).toBe(0);
   });
 
-  it('lists the sources of a web search in a drawer', async () => {
+  it('lists the sources of a web search in the trace', async () => {
     await send(page, 'Search the web for the latest React Router release');
     await waitForReply(page);
 
-    await expect(lastAssistantMessage(page).innerText()).resolves.toContain('Searched the web');
-    await page.getByRole('button', { name: 'Searched 3 websites' }).click();
-    const drawer = page.getByRole('dialog');
-    await drawer.waitFor();
-    expect(await drawer.locator('a[href^="https://"]').count()).toBe(3);
+    const reply = lastAssistantMessage(page);
+    await expect(reply.innerText()).resolves.toContain('Searched the web');
+    const sources = reply.locator('[data-slot="trace-collapsible"] a[href^="https://"]').locator('visible=true');
+    expect(await sources.count()).toBe(0);
+    await reply.getByRole('button', { name: 'Used 3 sources' }).click();
+    await sources.first().waitFor();
+    expect(await sources.count()).toBe(3);
   });
 
   it('keeps the newest streamed content in view', async () => {
